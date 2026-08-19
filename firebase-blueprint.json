@@ -1,0 +1,207 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "School user account with role-based attributes and permissions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 256 },
+        "role": { "type": "string", "enum": ["student", "parent", "teacher", "principal"] },
+        "avatar": { "type": "string", "maxLength": 512 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "assignedClasses": { "type": "array" },
+        "phone": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "name", "email", "role"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Enrolled student demographic and academic profile.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 128 },
+        "rollNo": { "type": "number" },
+        "classId": { "type": "string", "maxLength": 32 },
+        "section": { "type": "string", "maxLength": 16 },
+        "parentEmail": { "type": "string", "maxLength": 256 },
+        "parentId": { "type": "string", "maxLength": 128 },
+        "attendancePercentage": { "type": "number" },
+        "statusToday": { "type": "string", "enum": ["present", "absent", "late", "excused"] },
+        "avatar": { "type": "string", "maxLength": 512 },
+        "dob": { "type": "string", "maxLength": 32 },
+        "bloodGroup": { "type": "string", "maxLength": 16 },
+        "emergencyContact": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "name", "rollNo", "classId", "parentEmail", "parentId"]
+    },
+    "Parent": {
+      "title": "Parent",
+      "description": "Parent contact and guardianship record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 256 },
+        "childStudentId": { "type": "string", "maxLength": 128 },
+        "childName": { "type": "string", "maxLength": 128 },
+        "phone": { "type": "string", "maxLength": 32 }
+      },
+      "required": ["id", "name", "email", "childStudentId"]
+    },
+    "Teacher": {
+      "title": "Teacher",
+      "description": "Faculty member profile and class assignment.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 256 },
+        "assignedClasses": { "type": "array" },
+        "department": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "name", "email", "assignedClasses"]
+    },
+    "Class": {
+      "title": "Class",
+      "description": "Grade section, room designation, and class teacher assignment.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 32 },
+        "name": { "type": "string", "maxLength": 64 },
+        "grade": { "type": "string", "maxLength": 16 },
+        "section": { "type": "string", "maxLength": 16 },
+        "classTeacherName": { "type": "string", "maxLength": 128 },
+        "classTeacherId": { "type": "string", "maxLength": 128 },
+        "totalStudents": { "type": "number" },
+        "roomNumber": { "type": "string", "maxLength": 32 }
+      },
+      "required": ["id", "name", "grade", "section", "classTeacherName"]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Daily student attendance log record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 128 },
+        "classId": { "type": "string", "maxLength": 32 },
+        "date": { "type": "string", "maxLength": 32 },
+        "status": { "type": "string", "enum": ["present", "absent", "late", "excused"] },
+        "markedBy": { "type": "string", "maxLength": 128 },
+        "markedAt": { "type": "string" },
+        "remarks": { "type": "string", "maxLength": 256 }
+      },
+      "required": ["id", "studentId", "classId", "date", "status", "markedBy"]
+    },
+    "Timetable": {
+      "title": "Timetable",
+      "description": "Daily period schedule for a class section.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "classId": { "type": "string", "maxLength": 32 },
+        "day": { "type": "string", "enum": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] },
+        "periods": { "type": "array" }
+      },
+      "required": ["id", "classId", "day", "periods"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Official institutional broadcast or notice.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 256 },
+        "content": { "type": "string", "maxLength": 2048 },
+        "category": { "type": "string", "maxLength": 64 },
+        "publishedBy": { "type": "string", "maxLength": 128 },
+        "publishedAt": { "type": "string" },
+        "priority": { "type": "string", "enum": ["low", "normal", "high", "urgent"] },
+        "targetRoles": { "type": "array" }
+      },
+      "required": ["id", "title", "content", "category", "publishedBy", "publishedAt"]
+    },
+    "EscalationRequest": {
+      "title": "EscalationRequest",
+      "description": "Support desk inquiry or attendance discrepancy ticket.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "requestId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 128 },
+        "userRole": { "type": "string", "enum": ["student", "parent", "teacher", "principal"] },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 128 },
+        "category": { "type": "string", "maxLength": 128 },
+        "message": { "type": "string", "maxLength": 2048 },
+        "createdAt": { "type": "string" },
+        "status": { "type": "string", "enum": ["Open", "Under Review", "Resolved", "Closed"] },
+        "assignedTo": { "type": "string", "maxLength": 128 },
+        "responseNotes": { "type": "string", "maxLength": 2048 }
+      },
+      "required": ["id", "userId", "userRole", "category", "message", "status"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "AI Assistant conversational history and context.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "messages": { "type": "array" },
+        "lastQueriedStudentId": { "type": "string", "maxLength": 128 },
+        "lastQueriedStudentName": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "userId", "messages"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles and RBAC credentials"
+    },
+    "/students/{studentId}": {
+      "schema": "Student",
+      "description": "Student master profiles"
+    },
+    "/parents/{parentId}": {
+      "schema": "Parent",
+      "description": "Parent directory records"
+    },
+    "/teachers/{teacherId}": {
+      "schema": "Teacher",
+      "description": "Teacher profiles and class assignments"
+    },
+    "/classes/{classId}": {
+      "schema": "Class",
+      "description": "Academic section rosters"
+    },
+    "/attendance/{attendanceId}": {
+      "schema": "AttendanceRecord",
+      "description": "Daily attendance entries"
+    },
+    "/timetable/{timetableId}": {
+      "schema": "Timetable",
+      "description": "Weekly period schedules"
+    },
+    "/announcements/{announcementId}": {
+      "schema": "Announcement",
+      "description": "School notices and circulars"
+    },
+    "/escalationRequests/{requestId}": {
+      "schema": "EscalationRequest",
+      "description": "Escalation and support tickets"
+    },
+    "/conversations/{conversationId}": {
+      "schema": "Conversation",
+      "description": "User chat session context"
+    }
+  }
+}

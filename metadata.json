@@ -1,0 +1,6 @@
+{
+  "name": "XYZ AI – Intelligent School Assistant",
+  "description": "Human-like AI school management assistant with role-aware dashboards for students, parents, teachers, and principals.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

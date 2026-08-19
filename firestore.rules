@@ -1,0 +1,143 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function hasUserData(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function getUserData(userId) {
+      return get(/databases/$(database)/documents/users/$(userId)).data;
+    }
+
+    function isPrincipal() {
+      return isSignedIn() && (
+        (hasUserData(request.auth.uid) && getUserData(request.auth.uid).role == 'principal') ||
+        request.auth.token.email == 'principal@xyzschool.demo' ||
+        request.auth.token.email == '1ms24ad032@msrit.edu'
+      );
+    }
+
+    function isTeacher() {
+      return isSignedIn() && (
+        (hasUserData(request.auth.uid) && getUserData(request.auth.uid).role == 'teacher') ||
+        request.auth.token.email == 'teacher@xyzschool.demo'
+      );
+    }
+
+    // 1. Users collection
+    match /users/{userId} {
+      allow get: if isSignedIn() || request.auth.uid == userId;
+      allow list: if isSignedIn() && (isPrincipal() || isTeacher());
+      allow create: if isSignedIn() && isValidId(userId);
+      allow update: if isSignedIn() && (request.auth.uid == userId || isPrincipal());
+      allow delete: if isPrincipal();
+    }
+
+    // 2. Students master collection
+    match /students/{studentId} {
+      allow get: if isSignedIn() && (
+        isPrincipal() ||
+        isTeacher() ||
+        (hasUserData(request.auth.uid) && getUserData(request.auth.uid).studentId == studentId) ||
+        (hasUserData(request.auth.uid) && getUserData(request.auth.uid).role == 'parent' && exists(/databases/$(database)/documents/parents/$(request.auth.uid)) && get(/databases/$(database)/documents/parents/$(request.auth.uid)).data.childStudentId == studentId)
+      );
+      allow list: if isSignedIn() && (isPrincipal() || isTeacher());
+      allow write: if isPrincipal() || isTeacher();
+    }
+
+    // 3. Parents directory
+    match /parents/{parentId} {
+      allow get: if isSignedIn() && (request.auth.uid == parentId || isPrincipal() || isTeacher());
+      allow list: if isSignedIn() && (isPrincipal() || isTeacher());
+      allow write: if isPrincipal();
+    }
+
+    // 4. Teachers directory
+    match /teachers/{teacherId} {
+      allow read: if true;
+      allow write: if isPrincipal();
+    }
+
+    // 5. Classes collection
+    match /classes/{classId} {
+      allow read: if true;
+      allow write: if isPrincipal();
+    }
+
+    // 6. Attendance records
+    match /attendance/{attendanceId} {
+      allow get: if isSignedIn() && (
+        isPrincipal() ||
+        isTeacher() ||
+        (hasUserData(request.auth.uid) && getUserData(request.auth.uid).studentId == resource.data.studentId) ||
+        (hasUserData(request.auth.uid) && getUserData(request.auth.uid).role == 'parent' && exists(/databases/$(database)/documents/parents/$(request.auth.uid)) && get(/databases/$(database)/documents/parents/$(request.auth.uid)).data.childStudentId == resource.data.studentId)
+      );
+      allow list: if isSignedIn();
+      allow create, update: if isSignedIn() && (isTeacher() || isPrincipal());
+      allow delete: if isPrincipal();
+    }
+
+    // 7. Timetable collection
+    match /timetable/{timetableId} {
+      allow read: if true;
+      allow write: if isPrincipal() || isTeacher();
+    }
+
+    // 8. Announcements collection
+    match /announcements/{announcementId} {
+      allow read: if true;
+      allow create, update: if isSignedIn() && (isPrincipal() || isTeacher());
+      allow delete: if isPrincipal();
+    }
+
+    // 9. Escalation Requests collection
+    match /escalationRequests/{requestId} {
+      allow get: if isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        isTeacher() ||
+        isPrincipal()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        isTeacher() ||
+        isPrincipal()
+      );
+      allow create: if isSignedIn() && isValidId(requestId);
+      allow update: if isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        isTeacher() ||
+        isPrincipal()
+      );
+      allow delete: if isPrincipal();
+    }
+
+    // 10. Conversations collection
+    match /conversations/{conversationId} {
+      allow get, list: if isSignedIn() && (resource.data.userId == request.auth.uid || isPrincipal());
+      allow create, update: if isSignedIn() && (request.resource.data.userId == request.auth.uid || isPrincipal());
+      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    // 11. Activity Logs (Audit Trail for Principal)
+    match /activityLogs/{logId} {
+      allow get, list: if isSignedIn() && isPrincipal();
+      allow create: if isSignedIn();
+      allow update, delete: if false; // Immutable audit logs
+    }
+  }
+}
