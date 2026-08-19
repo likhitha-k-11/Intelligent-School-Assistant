@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { User, UserRole } from '../types';
-import { api } from './api';
+import { dbStore } from './db';
 import { auth, db, googleProvider } from './firebase';
 import {
   onAuthStateChanged,
@@ -99,9 +99,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       }
 
-      // 3. Fallback: Lookup via backend school directory API
+      // 3. Fallback: Lookup via database directory
       if (fbUser.email) {
-        const directoryUser = await api.login(fbUser.email);
+        const directoryUser = await dbStore.getUserByEmail(fbUser.email);
         if (directoryUser) {
           return directoryUser;
         }
@@ -126,10 +126,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return newUser;
     } catch (err) {
       console.warn('Error retrieving Firestore user role data:', err);
-      // Fallback query via API
+      // Fallback query via dbStore
       if (fbUser.email) {
         try {
-          return await api.login(fbUser.email);
+          return await dbStore.getUserByEmail(fbUser.email);
         } catch {
           return null;
         }
@@ -138,11 +138,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  // Load initial demo users from directory
+  // Load initial demo users directly from database store
   useEffect(() => {
     async function loadDemoDirectory() {
       try {
-        const users = await api.getDemoUsers();
+        const users = await dbStore.getDemoUsers();
         setDemoUsers(users);
       } catch (err) {
         console.error('Failed to load demo accounts:', err);
@@ -176,7 +176,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const savedEmail = localStorage.getItem('xyz_auth_email');
         if (savedEmail) {
           try {
-            const matchedUser = await api.login(savedEmail);
+            const matchedUser = await dbStore.getUserByEmail(savedEmail);
             setCurrentUser(matchedUser);
           } catch (e) {
             setCurrentUser(null);
@@ -184,7 +184,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         } else {
           // Default to Demo Parent for instant preview exploration
           try {
-            const users = await api.getDemoUsers();
+            const users = await dbStore.getDemoUsers();
             const defaultUser = users.find(u => u.role === 'parent') || users[0] || null;
             if (defaultUser) {
               setCurrentUser(defaultUser);
@@ -205,7 +205,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const login = async (email: string) => {
     setIsLoading(true);
     try {
-      const user = await api.login(email);
+      const user = await dbStore.getUserByEmail(email);
       if (user) {
         setCurrentUser(user);
         localStorage.setItem('xyz_auth_email', user.email);

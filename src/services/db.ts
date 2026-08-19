@@ -469,7 +469,7 @@ class SchoolDatabaseStore {
   }
 
   constructor() {
-    this.seedFirestoreIfEmpty().catch(e => console.warn('Firestore seed background notice:', e));
+    this.seedFirestoreIfEmpty().catch(() => {});
   }
 
   public async seedFirestoreIfEmpty() {
@@ -527,6 +527,22 @@ class SchoolDatabaseStore {
   }
 
   // USER & AUTH METHODS
+  public async getDemoUsers(): Promise<User[]> {
+    if (firestoreDb) {
+      try {
+        const snap = await getDocs(collection(firestoreDb, 'users'));
+        if (!snap.empty) {
+          const list: User[] = [];
+          snap.forEach(d => list.push(d.data() as User));
+          if (list.length > 0) return list;
+        }
+      } catch (e) {
+        // Fallback to local
+      }
+    }
+    return this.users;
+  }
+
   public async getUserById(userId: string): Promise<User | null> {
     if (firestoreDb) {
       try {
