@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../services/authContext';
-import { api } from '../../services/api';
-import { subscribeToSchoolAnalytics } from '../../services/dbOperations';
+import { subscribeToSchoolAnalytics, getSchoolAttendance } from '../../services/dbOperations';
 import { SchoolAnalytics } from '../../types';
 import {
   ResponsiveContainer,
@@ -53,10 +52,14 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({ onOpenPr
         setLoading(false);
       },
       (err) => {
-        console.warn('Real-time analytics fallback to API:', err);
-        api.getSchoolAnalytics(currentUser.id)
-          .then(data => {
-            setAnalytics(data);
+        console.warn('Real-time analytics fallback to direct operation:', err);
+        getSchoolAttendance(currentUser)
+          .then(res => {
+            if (res.success && res.data) {
+              setAnalytics(res.data);
+            } else {
+              setError(res.error || 'Failed to compute school analytics');
+            }
             setLoading(false);
           })
           .catch(apiErr => {

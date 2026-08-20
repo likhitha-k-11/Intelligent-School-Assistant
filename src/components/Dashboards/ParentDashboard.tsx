@@ -1,7 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../services/authContext';
-import { api } from '../../services/api';
-import { subscribeToChildAttendance } from '../../services/dbOperations';
+import {
+  getStudentById,
+  getEscalationRequests,
+  subscribeToChildAttendance,
+  getStudentAttendance,
+} from '../../services/dbOperations';
 import { AttendanceSummary, Student, EscalationRequest } from '../../types';
 import {
   CalendarCheck,
@@ -36,12 +40,16 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({ onOpenPrompt, 
 
     // Initial child details & escalations
     Promise.all([
-      api.getStudentById(currentUser.id, childId),
-      api.getEscalations(currentUser.id),
+      getStudentById(currentUser, childId),
+      getEscalationRequests(currentUser),
     ])
-      .then(([childData, escData]) => {
-        setChild(childData);
-        setMyEscalations(escData);
+      .then(([childRes, escRes]) => {
+        if (childRes.success && childRes.data) {
+          setChild(childRes.data);
+        }
+        if (escRes.success && escRes.data) {
+          setMyEscalations(escRes.data);
+        }
       })
       .catch(err => console.error('Failed to load child profile:', err));
 
@@ -55,9 +63,11 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({ onOpenPrompt, 
       },
       (err) => {
         console.warn('Real-time child attendance notice:', err);
-        api.getStudentAttendance(currentUser.id, childId, 'overall')
-          .then(data => {
-            setSummary(data);
+        getStudentAttendance(currentUser, childId, 'overall')
+          .then(res => {
+            if (res.success && res.data) {
+              setSummary(res.data);
+            }
             setLoading(false);
           })
           .catch(() => setLoading(false));

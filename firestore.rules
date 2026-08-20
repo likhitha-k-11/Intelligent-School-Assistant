@@ -53,8 +53,7 @@ service cloud.firestore {
       allow get: if isSignedIn() && (
         isPrincipal() ||
         isTeacher() ||
-        (hasUserData(request.auth.uid) && getUserData(request.auth.uid).studentId == studentId) ||
-        (hasUserData(request.auth.uid) && getUserData(request.auth.uid).role == 'parent' && exists(/databases/$(database)/documents/parents/$(request.auth.uid)) && get(/databases/$(database)/documents/parents/$(request.auth.uid)).data.childStudentId == studentId)
+        (hasUserData(request.auth.uid) && (getUserData(request.auth.uid).studentId == studentId || (getUserData(request.auth.uid).role == 'parent' && getUserData(request.auth.uid).studentId == studentId)))
       );
       allow list: if isSignedIn() && (isPrincipal() || isTeacher());
       allow write: if isPrincipal() || isTeacher();
@@ -84,10 +83,13 @@ service cloud.firestore {
       allow get: if isSignedIn() && (
         isPrincipal() ||
         isTeacher() ||
-        (hasUserData(request.auth.uid) && getUserData(request.auth.uid).studentId == resource.data.studentId) ||
-        (hasUserData(request.auth.uid) && getUserData(request.auth.uid).role == 'parent' && exists(/databases/$(database)/documents/parents/$(request.auth.uid)) && get(/databases/$(database)/documents/parents/$(request.auth.uid)).data.childStudentId == resource.data.studentId)
+        (hasUserData(request.auth.uid) && getUserData(request.auth.uid).studentId == resource.data.studentId)
       );
-      allow list: if isSignedIn();
+      allow list: if isSignedIn() && (
+        isPrincipal() ||
+        isTeacher() ||
+        (hasUserData(request.auth.uid) && (getUserData(request.auth.uid).role == 'student' || getUserData(request.auth.uid).role == 'parent'))
+      );
       allow create, update: if isSignedIn() && (isTeacher() || isPrincipal());
       allow delete: if isPrincipal();
     }

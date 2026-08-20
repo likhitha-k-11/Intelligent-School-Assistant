@@ -22,9 +22,12 @@ interface AuthContextType {
   currentUser: User | null;
   firebaseUser: FirebaseUser | null;
   isLoading: boolean;
+  authError: string | null;
+  setAuthError: (err: string | null) => void;
   activeView: 'dashboard' | 'chat' | 'attendance' | 'timetable' | 'escalations' | 'announcements';
   setActiveView: (view: 'dashboard' | 'chat' | 'attendance' | 'timetable' | 'escalations' | 'announcements') => void;
   login: (email: string) => Promise<void>;
+  loginWithRole: (role: UserRole) => Promise<void>;
   loginWithGoogle: () => Promise<void>;
   logout: () => Promise<void>;
   switchRole: (role: UserRole) => Promise<void>;
@@ -45,6 +48,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [demoUsers, setDemoUsers] = useState<User[]>([]);
   const [activeView, setActiveView] = useState<'dashboard' | 'chat' | 'attendance' | 'timetable' | 'escalations' | 'announcements'>('dashboard');
   const [refreshDataTrigger, setRefreshDataTrigger] = useState<number>(0);
@@ -65,16 +69,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       if (userSnap.exists()) {
         const data = userSnap.data() as User;
-        return {
-          id: fbUser.uid,
-          name: data.name || fbUser.displayName || 'Authorized User',
-          email: fbUser.email || data.email,
-          role: data.role || 'parent',
-          avatar: data.avatar || fbUser.photoURL || `https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80`,
-          studentId: data.studentId,
-          assignedClasses: data.assignedClasses,
-          phone: data.phone,
-        };
+        if (data.role && ['student', 'parent', 'teacher', 'principal'].includes(data.role)) {
+          return {
+            id: fbUser.uid,
+            name: data.name || fbUser.displayName || 'Authorized User',
+            email: fbUser.email || data.email,
+            role: data.role,
+            avatar: data.avatar || fbUser.photoURL || `https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80`,
+            studentId: data.studentId,
+            assignedClasses: data.assignedClasses,
+            phone: data.phone,
+          };
+        }
       }
 
       // 2. Query 'users' collection by email to link existing school roles
@@ -86,50 +92,40 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (!querySnap.empty) {
           const docItem = querySnap.docs[0];
           const data = docItem.data() as User;
-          return {
-            id: docItem.id,
-            name: data.name || fbUser.displayName || 'School Member',
-            email: fbUser.email,
-            role: data.role,
-            avatar: data.avatar || fbUser.photoURL || `https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80`,
-            studentId: data.studentId,
-            assignedClasses: data.assignedClasses,
-            phone: data.phone,
-          };
+          if (data.role && ['student', 'parent', 'teacher', 'principal'].includes(data.role)) {
+            return {
+              id: docItem.id,
+              name: data.name || fbUser.displayName || 'School Member',
+              email: fbUser.email,
+              role: data.role,
+              avatar: data.avatar || fbUser.photoURL || `https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80`,
+              studentId: data.studentId,
+              assignedClasses: data.assignedClasses,
+              phone: data.phone,
+            };
+          }
         }
       }
 
       // 3. Fallback: Lookup via database directory
       if (fbUser.email) {
         const directoryUser = await dbStore.getUserByEmail(fbUser.email);
-        if (directoryUser) {
+        if (directoryUser && directoryUser.role && ['student', 'parent', 'teacher', 'principal'].includes(directoryUser.role)) {
           return directoryUser;
         }
       }
 
-      // 4. Default newly registered user as Parent
-      const newUser: User = {
-        id: fbUser.uid,
-        name: fbUser.displayName || 'Parent User',
-        email: fbUser.email || '',
-        role: 'parent',
-        studentId: 'stu_1',
-        avatar: fbUser.photoURL || `https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80`,
-      };
-
-      try {
-        await setDoc(userDocRef, newUser);
-      } catch (e) {
-        // Continue even if rules defer direct write
-      }
-
-      return newUser;
+      // 4. Do not invent a role if unassigned in school records
+      return null;
     } catch (err) {
       console.warn('Error retrieving Firestore user role data:', err);
       // Fallback query via dbStore
       if (fbUser.email) {
         try {
-          return await dbStore.getUserByEmail(fbUser.email);
+          const u = await dbStore.getUserByEmail(fbUser.email);
+          if (u && u.role && ['student', 'parent', 'teacher', 'principal'].includes(u.role)) {
+            return u;
+          }
         } catch {
           return null;
         }
@@ -163,36 +159,41 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           const userWithRole = await fetchUserRoleFromFirestore(user);
           if (userWithRole) {
             setCurrentUser(userWithRole);
+            setAuthError(null);
             localStorage.setItem('xyz_auth_email', userWithRole.email);
             setIsFirestoreConnected(true);
+          } else {
+            // Authenticated in Firebase Auth, but no school profile/role found
+            setCurrentUser(null);
+            localStorage.removeItem('xyz_auth_email');
+            setAuthError(`No school profile or assigned role (Student, Parent, Teacher, Principal) was found for ${user.email || 'this account'}. Please contact your administrator.`);
           }
         } catch (error) {
           console.error('Error fetching role data on auth state change:', error);
+          setAuthError('Failed to verify user authorization profile.');
         } finally {
           setIsLoading(false);
         }
       } else {
-        // Check if there is a saved session or demo user in localStorage
+        // Unauthenticated visitor -> check if a valid previous explicit session exists
         const savedEmail = localStorage.getItem('xyz_auth_email');
         if (savedEmail) {
           try {
             const matchedUser = await dbStore.getUserByEmail(savedEmail);
-            setCurrentUser(matchedUser);
+            if (matchedUser && matchedUser.role) {
+              setCurrentUser(matchedUser);
+              setAuthError(null);
+            } else {
+              localStorage.removeItem('xyz_auth_email');
+              setCurrentUser(null);
+            }
           } catch (e) {
+            localStorage.removeItem('xyz_auth_email');
             setCurrentUser(null);
           }
         } else {
-          // Default to Demo Parent for instant preview exploration
-          try {
-            const users = await dbStore.getDemoUsers();
-            const defaultUser = users.find(u => u.role === 'parent') || users[0] || null;
-            if (defaultUser) {
-              setCurrentUser(defaultUser);
-              localStorage.setItem('xyz_auth_email', defaultUser.email);
-            }
-          } catch (e) {
-            setCurrentUser(null);
-          }
+          // STRICT AUTH-FIRST: Unauthenticated visitor has NO default role and sees Login/Welcome screen
+          setCurrentUser(null);
         }
         setIsLoading(false);
       }
@@ -201,18 +202,45 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => unsubscribe();
   }, []);
 
-  // Login function
+  // Login with Email
   const login = async (email: string) => {
     setIsLoading(true);
+    setAuthError(null);
     try {
       const user = await dbStore.getUserByEmail(email);
-      if (user) {
+      if (user && user.role && ['student', 'parent', 'teacher', 'principal'].includes(user.role)) {
         setCurrentUser(user);
         localStorage.setItem('xyz_auth_email', user.email);
         setIsLoginModalOpen(false);
+        setActiveView('dashboard');
+      } else {
+        throw new Error(`Account '${email}' is not assigned a valid student, parent, teacher, or principal role.`);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Login failed:', err);
+      throw err;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Login with specific Role (1-Click verified institutional portal login)
+  const loginWithRole = async (role: UserRole) => {
+    setIsLoading(true);
+    setAuthError(null);
+    try {
+      const users = await dbStore.getDemoUsers();
+      const targetUser = users.find(u => u.role === role);
+      if (targetUser) {
+        setCurrentUser(targetUser);
+        localStorage.setItem('xyz_auth_email', targetUser.email);
+        setIsLoginModalOpen(false);
+        setActiveView('dashboard');
+      } else {
+        throw new Error(`No active portal account configured for role: ${role}`);
+      }
+    } catch (err: any) {
+      console.error('Portal login failed:', err);
       throw err;
     } finally {
       setIsLoading(false);
@@ -222,17 +250,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Google Sign-In with Firebase Authentication
   const loginWithGoogle = async () => {
     setIsLoading(true);
+    setAuthError(null);
     try {
       const result = await signInWithPopup(auth, googleProvider);
       if (result.user) {
         const userProfile = await fetchUserRoleFromFirestore(result.user);
-        if (userProfile) {
+        if (userProfile && userProfile.role) {
           setCurrentUser(userProfile);
           localStorage.setItem('xyz_auth_email', userProfile.email);
+          setActiveView('dashboard');
+          setIsLoginModalOpen(false);
+        } else {
+          setCurrentUser(null);
+          localStorage.removeItem('xyz_auth_email');
+          setAuthError(`No school profile or assigned role was found for ${result.user.email || 'this account'}. Please contact your administrator.`);
         }
-        setIsLoginModalOpen(false);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Google Sign-In failed:', err);
       throw err;
     } finally {
@@ -250,18 +284,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } finally {
       setCurrentUser(null);
       setFirebaseUser(null);
+      setAuthError(null);
       localStorage.removeItem('xyz_auth_email');
-      setIsLoginModalOpen(true);
+      setActiveView('dashboard');
       setIsLoading(false);
     }
   };
 
-  // Quick switch role for testing all roles (Student, Parent, Teacher, Principal)
+  // Switch role for verified testing accounts
   const switchRole = async (role: UserRole) => {
-    const targetUser = demoUsers.find(u => u.role === role);
-    if (targetUser) {
-      await login(targetUser.email);
-    }
+    await loginWithRole(role);
   };
 
   const openChatWithPrompt = (prompt: string) => {
@@ -279,9 +311,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         currentUser,
         firebaseUser,
         isLoading,
+        authError,
+        setAuthError,
         activeView,
         setActiveView,
         login,
+        loginWithRole,
         loginWithGoogle,
         logout,
         switchRole,

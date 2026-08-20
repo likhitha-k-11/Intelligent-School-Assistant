@@ -1,7 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../services/authContext';
-import { api } from '../../services/api';
-import { subscribeToStudentAttendance } from '../../services/dbOperations';
+import {
+  getTimetable,
+  getAnnouncements,
+  getStudentById,
+  subscribeToStudentAttendance,
+  getStudentAttendance,
+} from '../../services/dbOperations';
 import { AttendanceSummary, DayTimetable, Announcement, Student } from '../../types';
 import {
   CalendarCheck,
@@ -30,22 +35,29 @@ export const StudentDashboard: React.FC<{ onOpenPrompt: (prompt: string) => void
 
     // Initial timetable, announcements, and profile fetch
     Promise.all([
-      api.getTimetable('10-A') as Promise<DayTimetable | DayTimetable[]>,
-      api.getAnnouncements(currentUser.id),
-      api.getStudentById(currentUser.id, studentId),
+      getTimetable(currentUser, '10-A'),
+      getAnnouncements(currentUser),
+      getStudentById(currentUser, studentId),
     ])
-      .then(([ttData, annData, stuData]) => {
-        if (Array.isArray(ttData)) {
-          const dayIdx = new Date().getDay();
-          const days = ['Monday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Monday'];
-          const today = days[dayIdx];
-          const matched = ttData.find(d => d.day === today) || ttData[0];
-          setTimetable(matched);
-        } else {
-          setTimetable(ttData);
+      .then(([ttRes, annRes, stuRes]) => {
+        if (ttRes.success && ttRes.data) {
+          const ttData = ttRes.data;
+          if (Array.isArray(ttData)) {
+            const dayIdx = new Date().getDay();
+            const days = ['Monday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Monday'];
+            const today = days[dayIdx];
+            const matched = ttData.find(d => d.day === today) || ttData[0];
+            setTimetable(matched);
+          } else {
+            setTimetable(ttData);
+          }
         }
-        setAnnouncements(annData.slice(0, 3));
-        setStudentProfile(stuData);
+        if (annRes.success && annRes.data) {
+          setAnnouncements(annRes.data.slice(0, 3));
+        }
+        if (stuRes.success && stuRes.data) {
+          setStudentProfile(stuRes.data);
+        }
       })
       .catch(err => console.error('Failed to load ancillary student data:', err));
 
@@ -59,9 +71,11 @@ export const StudentDashboard: React.FC<{ onOpenPrompt: (prompt: string) => void
       },
       (err) => {
         console.warn('Real-time student attendance notice:', err);
-        api.getStudentAttendance(currentUser.id, studentId, 'overall')
-          .then(data => {
-            setSummary(data);
+        getStudentAttendance(currentUser, studentId, 'overall')
+          .then(res => {
+            if (res.success && res.data) {
+              setSummary(res.data);
+            }
             setLoading(false);
           })
           .catch(() => setLoading(false));

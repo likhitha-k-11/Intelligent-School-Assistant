@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../services/authContext';
-import { api } from '../../services/api';
 import {
   subscribeToClassAttendance,
   subscribeToStudentAttendance,
+  getStudentAttendance,
+  getStudents,
+  markAttendance,
 } from '../../services/dbOperations';
 import { AttendanceSummary, Student } from '../../types';
 import {
@@ -43,9 +45,11 @@ export const AttendanceView: React.FC = () => {
           setLoading(false);
         },
         () => {
-          api.getStudentAttendance(currentUser.id, targetStudentId, 'overall')
-            .then(data => {
-              setMySummary(data);
+          getStudentAttendance(currentUser, targetStudentId, 'overall')
+            .then(res => {
+              if (res.success && res.data) {
+                setMySummary(res.data);
+              }
               setLoading(false);
             })
             .catch(() => setLoading(false));
@@ -60,9 +64,11 @@ export const AttendanceView: React.FC = () => {
           setLoading(false);
         },
         () => {
-          api.getStudents(currentUser.id, selectedClass)
-            .then(roster => {
-              setStudents(roster);
+          getStudents(currentUser, selectedClass)
+            .then(res => {
+              if (res.success && res.data) {
+                setStudents(res.data);
+              }
               setLoading(false);
             })
             .catch(() => setLoading(false));
@@ -78,11 +84,12 @@ export const AttendanceView: React.FC = () => {
   const handleQuickMark = async (studentId: string, status: 'present' | 'absent' | 'late') => {
     if (!currentUser) return;
     try {
-      await api.markAttendance(currentUser.id, {
+      await markAttendance(
+        currentUser,
         studentId,
-        status,
-        date: new Date().toISOString().split('T')[0],
-      });
+        new Date().toISOString().split('T')[0],
+        status
+      );
       triggerRefresh();
     } catch (err) {
       console.error('Mark attendance failed:', err);

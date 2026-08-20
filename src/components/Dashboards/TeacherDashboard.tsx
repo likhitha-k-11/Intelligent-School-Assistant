@@ -1,7 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../services/authContext';
-import { api } from '../../services/api';
-import { subscribeToClassAttendance } from '../../services/dbOperations';
+import {
+  subscribeToClassAttendance,
+  getTimetable,
+  getEscalationRequests,
+  markAttendance,
+  updateEscalationStatus,
+  getStudents,
+} from '../../services/dbOperations';
 import { Student, DayTimetable, EscalationRequest } from '../../types';
 import {
   Users,
@@ -36,12 +42,17 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onOpenPrompt
 
     // Initial timetable & escalations fetch
     Promise.all([
-      api.getTimetable(selectedClass, 'today') as Promise<DayTimetable>,
-      api.getEscalations(currentUser.id),
+      getTimetable(currentUser, selectedClass, 'Monday'),
+      getEscalationRequests(currentUser),
     ])
-      .then(([ttData, escData]) => {
-        setTimetable(Array.isArray(ttData) ? ttData[0] : ttData);
-        setEscalations(escData);
+      .then(([ttRes, escRes]) => {
+        if (ttRes.success && ttRes.data) {
+          const ttData = ttRes.data;
+          setTimetable(Array.isArray(ttData) ? ttData[0] : ttData);
+        }
+        if (escRes.success && escRes.data) {
+          setEscalations(escRes.data);
+        }
       })
       .catch(err => console.error('Failed to load ancillary teacher data:', err));
 
@@ -55,9 +66,11 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onOpenPrompt
       },
       (err) => {
         console.warn('Real-time class attendance listener notice:', err);
-        api.getStudents(currentUser.id, selectedClass)
-          .then(data => {
-            setStudents(data);
+        getStudents(currentUser, selectedClass)
+          .then(res => {
+            if (res.success && res.data) {
+              setStudents(res.data);
+            }
             setLoading(false);
           })
           .catch(() => setLoading(false));
@@ -72,11 +85,12 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onOpenPrompt
   const handleQuickMark = async (studentId: string, status: 'present' | 'absent' | 'late') => {
     if (!currentUser) return;
     try {
-      await api.markAttendance(currentUser.id, {
+      await markAttendance(
+        currentUser,
         studentId,
-        status,
-        date: new Date().toISOString().split('T')[0],
-      });
+        new Date().toISOString().split('T')[0],
+        status
+      );
       setMarkStatusMsg(`Updated attendance for student #${studentId}`);
       triggerRefresh();
       setTimeout(() => setMarkStatusMsg(null), 2500);
@@ -88,8 +102,8 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onOpenPrompt
   const handleResolveEscalation = async (id: string) => {
     if (!currentUser) return;
     try {
-      await api.updateEscalationStatus(
-        currentUser.id,
+      await updateEscalationStatus(
+        currentUser,
         id,
         'Resolved',
         'Attendance verified and updated in teacher ledger.'

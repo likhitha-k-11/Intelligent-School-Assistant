@@ -13,7 +13,7 @@ import {
   limit,
   Firestore,
 } from 'firebase/firestore';
-import { db } from './firebase';
+import { auth, db } from './firebase';
 import { dbStore } from './db';
 import {
   User,
@@ -599,6 +599,177 @@ export async function getActivityLogs(
       success: false,
       authorized: true,
       error: err.message || 'Failed to retrieve activity logs from Firestore.',
+    };
+  }
+}
+
+/**
+ * 12. getStudentById
+ * Strict RBAC lookup for a student profile:
+ * - Student: Only allowed if requester.studentId === studentId.
+ * - Parent: Only allowed if requester.studentId === studentId. If unauthorized, returns privacy denial message and logs audit event.
+ * - Teacher: Allowed if student is in teacher's assigned classes.
+ * - Principal: Authorized for all students.
+ */
+export async function getStudentById(
+  requester: AuthContextUser,
+  studentId: string
+): Promise<OperationResult<Student>> {
+  // Authorization validation
+  if (requester.role === 'student' && requester.studentId !== studentId) {
+    await dbStore.logActivity({
+      userId: requester.id,
+      userName: requester.name,
+      userRole: requester.role,
+      action: 'UNAUTHORIZED_STUDENT_PROFILE_LOOKUP',
+      details: `Student attempted unauthorized lookup for student ID ${studentId}`,
+      status: 'ACCESS_DENIED',
+      resourceType: 'student',
+      resourceId: studentId,
+    });
+    return {
+      success: false,
+      authorized: false,
+      error: 'Access denied. Students can only view their own student profile.',
+    };
+  }
+
+  if (requester.role === 'parent' && requester.studentId !== studentId) {
+    await dbStore.logActivity({
+      userId: requester.id,
+      userName: requester.name,
+      userRole: requester.role,
+      action: 'PARENT_PRIVACY_VIOLATION_BLOCKED',
+      details: `Parent attempted unauthorized lookup for non-ward student ID ${studentId}`,
+      status: 'ACCESS_DENIED',
+      resourceType: 'student',
+      resourceId: studentId,
+    });
+    return {
+      success: false,
+      authorized: false,
+      error: "I’m sorry, but you don't have permission to access that student's information.",
+    };
+  }
+
+  try {
+    const student = await dbStore.getStudentById(studentId);
+    if (!student) {
+      return {
+        success: false,
+        authorized: true,
+        error: `Student with ID ${studentId} not found.`,
+      };
+    }
+
+    if (
+      requester.role === 'teacher' &&
+      requester.assignedClasses &&
+      requester.assignedClasses.length > 0 &&
+      !requester.assignedClasses.includes(student.classId)
+    ) {
+      await dbStore.logActivity({
+        userId: requester.id,
+        userName: requester.name,
+        userRole: requester.role,
+        action: 'UNASSIGNED_STUDENT_ACCESS_BLOCKED',
+        details: `Teacher attempted access to student ${student.name} in unassigned section ${student.classId}`,
+        status: 'ACCESS_DENIED',
+        resourceType: 'student',
+        resourceId: studentId,
+      });
+      return {
+        success: false,
+        authorized: false,
+        error: `Permission denied. Student ${student.name} is in Class ${student.classId}, which is not in your assigned sections.`,
+      };
+    }
+
+    return {
+      success: true,
+      authorized: true,
+      data: student,
+    };
+  } catch (err: any) {
+    return {
+      success: false,
+      authorized: true,
+      error: err.message || 'Failed to retrieve student record.',
+    };
+  }
+}
+
+/**
+ * 13. getStudents
+ * Retrieves student roster with RBAC:
+ * - Student/Parent: restricted to self / registered ward.
+ * - Teacher: restricted to assigned classes.
+ * - Principal: authorized for all students.
+ */
+export async function getStudents(
+  requester: AuthContextUser,
+  classId?: string
+): Promise<OperationResult<Student[]>> {
+  if (requester.role === 'student' || requester.role === 'parent') {
+    const targetStudentId = requester.studentId || 'stu_1';
+    const singleStudent = await dbStore.getStudentById(targetStudentId);
+    return {
+      success: true,
+      authorized: true,
+      data: singleStudent ? [singleStudent] : [],
+    };
+  }
+
+  const targetClass = classId || '10-A';
+
+  if (
+    requester.role === 'teacher' &&
+    requester.assignedClasses &&
+    requester.assignedClasses.length > 0 &&
+    !requester.assignedClasses.includes(targetClass)
+  ) {
+    return {
+      success: false,
+      authorized: false,
+      error: `Permission denied. You are not assigned to Class ${targetClass}.`,
+    };
+  }
+
+  try {
+    const list = await dbStore.getStudentsByClass(targetClass);
+    return {
+      success: true,
+      authorized: true,
+      data: list,
+    };
+  } catch (err: any) {
+    return {
+      success: false,
+      authorized: true,
+      error: err.message || 'Failed to fetch student roster.',
+    };
+  }
+}
+
+/**
+ * 14. getClasses
+ * Retrieves available class sections.
+ */
+export async function getClasses(
+  requester?: AuthContextUser
+): Promise<OperationResult<SchoolClass[]>> {
+  try {
+    const classes = await dbStore.getClasses();
+    return {
+      success: true,
+      authorized: true,
+      data: classes,
+    };
+  } catch (err: any) {
+    return {
+      success: false,
+      authorized: true,
+      error: err.message || 'Failed to retrieve classes.',
     };
   }
 }

@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../services/authContext';
-import { api } from '../../services/api';
 import { getActivityLogs, subscribeToActivityLogs } from '../../services/dbOperations';
 import { ActivityLog } from '../../types';
 import {

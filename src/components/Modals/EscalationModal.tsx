@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../services/authContext';
-import { api } from '../../services/api';
+import { createEscalationRequest } from '../../services/dbOperations';
 import { EscalationRequest } from '../../types';
 import { X, AlertTriangle, Send, CheckCircle2, HelpCircle } from 'lucide-react';
 
@@ -30,7 +30,7 @@ export const EscalationModal: React.FC<EscalationModalProps> = ({ isOpen, onClos
 
     setIsSubmitting(true);
     try {
-      await api.createEscalation(currentUser.id, {
+      await createEscalationRequest(currentUser, {
         category,
         message: message.trim(),
         studentId: currentUser.studentId,

@@ -12,10 +12,11 @@ import { TimetableView } from './components/Views/TimetableView';
 import { EscalationsView } from './components/Views/EscalationsView';
 import { AnnouncementsView } from './components/Views/AnnouncementsView';
 import { EscalationModal } from './components/Modals/EscalationModal';
-import { LoginModal } from './components/Auth/LoginModal';
+import { LoginScreen } from './components/Auth/LoginScreen';
+import { UnresolvedRoleScreen } from './components/Auth/UnresolvedRoleScreen';
 
 const MainApplication: React.FC = () => {
-  const { currentUser, activeView, openChatWithPrompt } = useAuth();
+  const { currentUser, isLoading, authError, logout, activeView, openChatWithPrompt } = useAuth();
   const [isEscalationModalOpen, setIsEscalationModalOpen] = useState<boolean>(false);
   const [escalationInitialData, setEscalationInitialData] = useState<any>(null);
 
@@ -24,6 +25,32 @@ const MainApplication: React.FC = () => {
     setIsEscalationModalOpen(true);
   };
 
+  // 1. Loading Gateway State
+  if (isLoading) {
+    return (
+      <div className="h-screen w-screen flex flex-col items-center justify-center bg-[#0F172A] text-white">
+        <div className="w-14 h-14 bg-indigo-600 rounded-2xl flex items-center justify-center font-black text-2xl mb-4 shadow-xl shadow-indigo-500/30 animate-pulse">
+          X
+        </div>
+        <div className="flex items-center gap-3 text-slate-300 text-sm font-medium">
+          <div className="w-4 h-4 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin"></div>
+          <span>Verifying School Portal Credentials...</span>
+        </div>
+      </div>
+    );
+  }
+
+  // 2. Unresolved Role Error Screen (Requirement 11)
+  if (authError) {
+    return <UnresolvedRoleScreen error={authError} onLogout={logout} />;
+  }
+
+  // 3. Unauthenticated State (Requirements 1, 2, 3) -> Render ONLY the Login / Welcome Screen
+  if (!currentUser) {
+    return <LoginScreen />;
+  }
+
+  // 4. Authenticated Role Routing
   const renderActiveContent = () => {
     if (activeView === 'chat') {
       return (
@@ -49,9 +76,7 @@ const MainApplication: React.FC = () => {
       return <AnnouncementsView />;
     }
 
-    // Default: Role-Specific Primary Dashboard
-    if (!currentUser) return null;
-
+    // Role-Specific Primary Dashboard (Requirement 7)
     if (currentUser.role === 'student') {
       return <StudentDashboard onOpenPrompt={openChatWithPrompt} />;
     }
@@ -97,7 +122,6 @@ const MainApplication: React.FC = () => {
         onClose={() => setIsEscalationModalOpen(false)}
         initialData={escalationInitialData}
       />
-      <LoginModal />
     </div>
   );
 };

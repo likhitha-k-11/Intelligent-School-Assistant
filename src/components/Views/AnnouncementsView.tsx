@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../services/authContext';
-import { api } from '../../services/api';
+import { getAnnouncements } from '../../services/dbOperations';
 import { Announcement } from '../../types';
 import {
   Megaphone,
@@ -23,8 +23,10 @@ export const AnnouncementsView: React.FC = () => {
     async function loadData() {
       try {
         setLoading(true);
-        const data = await api.getAnnouncements(currentUser?.id);
-        setAnnouncements(data);
+        const res = await getAnnouncements(currentUser || undefined);
+        if (res.success && res.data) {
+          setAnnouncements(res.data);
+        }
       } catch (err) {
         console.error('Failed to load announcements:', err);
       } finally {

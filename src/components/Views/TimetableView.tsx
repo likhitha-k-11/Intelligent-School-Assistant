@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../services/authContext';
-import { api } from '../../services/api';
+import { getTimetable } from '../../services/dbOperations';
 import { DayTimetable } from '../../types';
 import { Clock, Calendar, Sparkles } from 'lucide-react';
 
@@ -13,13 +13,17 @@ export const TimetableView: React.FC = () => {
 
   useEffect(() => {
     async function loadData() {
+      if (!currentUser) return;
       try {
         setLoading(true);
-        const data = await api.getTimetable(selectedClass);
-        if (Array.isArray(data)) {
-          setWeeklyTimetable(data);
-        } else {
-          setWeeklyTimetable([data]);
+        const res = await getTimetable(currentUser, selectedClass);
+        if (res.success && res.data) {
+          const data = res.data;
+          if (Array.isArray(data)) {
+            setWeeklyTimetable(data);
+          } else {
+            setWeeklyTimetable([data]);
+          }
         }
       } catch (err) {
         console.error('Failed to load timetable:', err);
@@ -28,7 +32,7 @@ export const TimetableView: React.FC = () => {
       }
     }
     loadData();
-  }, [selectedClass]);
+  }, [currentUser, selectedClass]);
 
   const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
   const currentDayData = weeklyTimetable.find(d => d.day.toLowerCase() === activeDay.toLowerCase()) || weeklyTimetable[0];

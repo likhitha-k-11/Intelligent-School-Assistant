@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../services/authContext';
-import { api } from '../../services/api';
+import { getEscalationRequests, updateEscalationStatus } from '../../services/dbOperations';
 import { EscalationRequest } from '../../types';
 import {
   AlertTriangle,
@@ -25,8 +25,10 @@ export const EscalationsView: React.FC<{ onOpenEscalationModal: (prefill?: any) 
       if (!currentUser) return;
       try {
         setLoading(true);
-        const data = await api.getEscalations(currentUser.id);
-        setEscalations(data);
+        const res = await getEscalationRequests(currentUser);
+        if (res.success && res.data) {
+          setEscalations(res.data);
+        }
       } catch (err) {
         console.error('Failed to load escalations:', err);
       } finally {
@@ -39,8 +41,8 @@ export const EscalationsView: React.FC<{ onOpenEscalationModal: (prefill?: any) 
   const handleResolve = async (id: string) => {
     if (!currentUser) return;
     try {
-      await api.updateEscalationStatus(
-        currentUser.id,
+      await updateEscalationStatus(
+        currentUser,
         id,
         'Resolved',
         'Inquiry verified and addressed by teacher/admin.'
