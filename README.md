@@ -3,7 +3,47 @@
 A secure, role-based school management platform engineered with React 19, TypeScript, Tailwind CSS, Google Gemini AI, and Firebase Firestore & Authentication.
 
 ---
-
+├── src/
+│   ├── components/
+│   │   ├── Auth/
+│   │   │   ├── LoginScreen.tsx        # Authentication-first role portal gateway
+│   │   │   ├── LoginModal.tsx         # Quick auth modal for test switching
+│   │   │   └── UnresolvedRoleScreen.tsx # Authorization error boundary
+│   │   ├── Chat/
+│   │   │   └── ChatInterface.tsx      # Gemini AI conversational interface with tool calling
+│   │   ├── Dashboards/
+│   │   │   ├── StudentDashboard.tsx   # Student academic & attendance portal
+│   │   │   ├── ParentDashboard.tsx    # Parent ward monitoring & privacy portal
+│   │   │   ├── TeacherDashboard.tsx   # Attendance marking & confirmation workflow
+│   │   │   ├── PrincipalDashboard.tsx # School-wide analytics & stats
+│   │   │   └── ActivityLogs.tsx       # Security & ACCESS_DENIED audit log viewer
+│   │   ├── Modals/
+│   │   │   └── EscalationModal.tsx    # Parent/Teacher support ticket creation
+│   │   ├── Views/
+│   │   │   ├── AttendanceView.tsx     # Full attendance registers & drilldown
+│   │   │   ├── TimetableView.tsx      # 8-period school timetable grid
+│   │   │   ├── EscalationsView.tsx    # Resolution status & tickets
+│   │   │   └── AnnouncementsView.tsx  # Circulars & official datesheets
+│   │   ├── Navbar.tsx                 # Top navigation, status indicator & user profile
+│   │   └── Sidebar.tsx                # Role-filtered side navigation
+│   ├── services/
+│   │   ├── api.ts                     # API client & local mock handlers
+│   │   ├── authContext.tsx            # Firebase Auth & RBAC state provider
+│   │   ├── db.ts                      # Local initial seed dataset
+│   │   ├── dbOperations.ts            # Client-side Firestore authorized operations
+│   │   ├── firebase.ts                # Firebase app & Firestore initialization
+│   │   └── firebaseConfig.ts          # Public configuration variables
+│   ├── types.ts                       # TypeScript interfaces, enums, & schemas
+│   ├── App.tsx                        # Main application router & role switcher
+│   ├── main.tsx                       # React DOM root entry
+│   └── index.css                      # Tailwind CSS v4 styling rules
+├── server.ts                          # Express server with Vite middleware & Gemini API proxy
+├── firestore.rules                    # Zero-trust Firestore security rules
+├── package.json                       # Dependencies & scripts
+├── vite.config.ts                     # Vite build & bundler configuration
+├── tsconfig.json                      # TypeScript compiler settings
+├── README.md                          # Architecture documentation & setup guide
+└── .env.example                       # Required environment variables
 ## 🌟 Key Features
 
 ### 1. 🛡️ Role-Based Access Control (RBAC) & Dedicated Dashboards
